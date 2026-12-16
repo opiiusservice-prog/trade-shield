@@ -474,7 +474,7 @@ export async function caseView(el, route) {
     <div class="row">${acts.map((a) => html`<button class="btn ${ACTION[a][1]}" data-tr="${a}">${ACTION[a][0]}</button>`)}
       <span class="spacer"></span>${allowed("case.assign") && !ro() ? html`<button class="btn" data-assign>Assign${c.assignee ? `: ${c.assignee.name}` : ""}</button>` : c.assignee ? html`<span class="muted">Assigned to ${c.assignee.name}</span>` : ""}
       ${p ? html`<a class="btn" href="#/party/${p.id}">Party page</a>` : ""}</div>
-    ${matchCard(c.match, p || { name: c.partyName, identifiers: [] }, null)}
+    ${matchCard(c.match, p || { name: c.partyName, identifiers: [] }, null, { onCase: true })}
     <p class="muted small">Score when opened: ${Math.round(c.match.score * 100)}% (dataset ${c.datasetVersion}). Latest: ${Math.round((c.latest?.score ?? c.match.score) * 100)}% (${c.latest?.datasetVersion || c.datasetVersion}). Always check the official source before a decision.</p>
     <div class="grid g2">
       <div class="card"><h2>Notes</h2>${c.notes.length ? html`<div class="timeline">${c.notes.map((n) => html`<div><small>${fmt(n.at)} · ${n.by.name}</small>${n.text}</div>`)}</div>` : html`<p class="muted">No notes yet.</p>`}

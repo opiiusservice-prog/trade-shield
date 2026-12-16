@@ -1,0 +1,9 @@
+Company Name,Type,Role,Country,E-mail,Website,IMO,Reference,Notes
+Harbourline Shipping Agency Ltd,company,shipper,United Kingdom,bookings@harbourline.example,harbourline.example,,REF-1001,Synthetic sample row
+Pacific Reefer Lines Inc,company,carrier,US,,pacificreefer.example,,REF-1002,Synthetic sample row
+Gulf Star Trading FZE,company,consignee,United Arab Emirates,,,,REF-1003,Synthetic sample row
+Northern Bay Vessel,vessel,vessel,PA,,,9123453,REF-1004,Synthetic sample row
+Mahan Air,company,carrier,Iran,,,,REF-1005,Real name on public sanctions lists (for demonstration)
+Harbourline Shipping Agency Ltd,company,shipper,United Kingdom,,,,REF-1001,Duplicate of line 2 (for demonstration)
+,company,customer,Germany,,,,REF-1007,Row with no name (for demonstration)
+=HYPERLINK("http://example.test"),company,customer,Mars,,,,REF-1008,Formula-looking name and unknown country (for demonstration)

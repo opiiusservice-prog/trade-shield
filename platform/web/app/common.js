@@ -17,11 +17,11 @@ export const reviewPill = (p) => { const r = partyReviewState(p, ctx.state.cases
 export const sampleTag = (p) => (p.sample ? pill("demo", "Sample") : "");
 
 /** One potential match, fully explained. */
-export function matchCard(m, party, c) {
+export function matchCard(m, party, c, { onCase = false } = {}) {
   const f = m.fields || { matching: [], conflicting: [], unknown: [] };
   return html`<div class="match">
     <div class="mh">${pill(m.band, BAND_LABEL[m.band])} <span>${scorebar(m.score)}</span> <span class="muted">${MATCH_TYPE[m.matchType] || ""}</span>
-      ${c ? html`<span class="spacer"></span>${statusPill(c.status)} <a class="btn sm" href="#/case/${c.id}">Open review case</a>` : html`<span class="spacer"></span><span class="muted">Previously reviewed as not a match; not re-opened because nothing changed.</span>`}</div>
+      ${onCase ? "" : c ? html`<span class="spacer"></span>${statusPill(c.status)} <a class="btn sm" href="#/case/${c.id}">Open review case</a>` : html`<span class="spacer"></span><span class="muted">Previously reviewed as not a match; not re-opened because nothing changed.</span>`}</div>
     <div class="cmp">
       <div><small>Your party</small><b>${party.name}</b><div class="muted">${PARTY_TYPES[party.type || ""]} · ${country(party.country)}${party.dob ? ` · born ${party.dob}` : ""}</div>${party.identifiers?.length ? html`<div class="muted">${idText(party.identifiers)}</div>` : ""}</div>
       <div><small>Listed record · ${m.list}</small><b>${m.primaryName}</b>${m.matchedAlias ? html`<div>Matched alias: <b>${m.matchedAlias}</b></div>` : ""}
@@ -46,6 +46,7 @@ export function resultBlock(party, res) {
   if (!res.potentialMatches.length) return html`${head}<div class="bar info"><b>No potential match found</b> at the configured thresholds in this dataset version. This is not a legal clearance; it means no listed record was similar enough to flag.</div>
     ${res.nearMisses?.length ? html`<details><summary class="muted">Closest names below the threshold (not alerts)</summary><ul>${res.nearMisses.map((n) => html`<li>${n.listedName} (${n.list}) · ${Math.round(n.score * 100)}%</li>`)}</ul></details>` : ""}`;
   return html`${head}<div class="bar bad"><b>${res.potentialMatches.length} potential match${res.potentialMatches.length > 1 ? "es" : ""} need${res.potentialMatches.length > 1 ? "" : "s"} human review.</b> A potential match is not a confirmed sanctions match.</div>
+    ${res.totalPotentialMatches > res.potentialMatches.length ? html`<div class="bar info">Showing the ${res.potentialMatches.length} closest of ${res.totalPotentialMatches} potential matches. Adding a country, identifier or date of birth helps sort the most relevant records first; a more complete name also helps.</div>` : ""}
     ${res.potentialMatches.map((m) => matchCard(m, party, cases.find((c) => c.recordId === m.recordId)))}`;
 }
 

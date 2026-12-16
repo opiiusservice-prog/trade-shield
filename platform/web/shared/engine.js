@@ -188,6 +188,7 @@ export function screen(index, partyIn, opts = {}) {
     thresholds: th,
     input: { name: party.name, type: party.type, country: party.country, dob: party.dob, identifiers: party.ids.map((i) => [i.type, i.value]) },
     potentialMatches: potential.slice(0, opts.max || 25),
+    totalPotentialMatches: potential.length,
     nearMisses: near.slice(0, 3).map(({ rec, nm, score }) => ({ recordId: rec.id, listedName: nm.label, primaryName: rec.n, list: rec.list, source: rec.src, score })),
   };
 }
