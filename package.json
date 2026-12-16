@@ -1,0 +1,19 @@
+{
+  "name": "hugo-trade-shield",
+  "private": true,
+  "version": "2.0.0-dev",
+  "description": "Hugo Trade Shield: local-first trade-party screening against official sanctions and restricted-party lists.",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "dev": "node platform/dev-server.mjs",
+    "test": "node --test --test-concurrency=1 \"platform/tests/unit/*.test.mjs\" \"platform/tests/integration/*.test.mjs\"",
+    "test:unit": "node --test \"platform/tests/unit/*.test.mjs\"",
+    "test:integration": "node --test --test-concurrency=1 \"platform/tests/integration/*.test.mjs\"",
+    "test:e2e": "node --test --test-concurrency=1 \"platform/tests/e2e/*.test.mjs\"",
+    "test:pipeline": "python -m unittest discover -s pipeline/tests -v",
+    "security:scan": "node platform/tools/secret-scan.mjs",
+    "admin:create": "node platform/tools/create-admin.mjs",
+    "measure:false-positives": "node platform/tools/false-positive-corpus.mjs"
+  }
+}

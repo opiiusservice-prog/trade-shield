@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hugo Trade Shield</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app/main.js"></script>
+</head>
+<body>
+<noscript><p class="noscript">Hugo Trade Shield needs JavaScript. Your data stays on this device.</p></noscript>
+<div id="gate" class="gate" hidden></div>
+<div id="shell" class="shell" hidden>
+  <aside class="side" aria-label="Main navigation">
+    <div class="brand"><img src="icon.svg" alt="" width="26" height="26"><div><b>Hugo Trade Shield</b><small>by OPIIUS</small></div></div>
+    <nav id="nav">
+      <a href="#/overview" data-r="overview">Overview</a>
+      <a href="#/screen" data-r="screen">Screen a Party</a>
+      <a href="#/directory" data-r="directory">Customer Directory</a>
+      <a href="#/bulk" data-r="bulk">Bulk Screening</a>
+      <a href="#/shipments" data-r="shipments">Shipment Screening</a>
+      <a href="#/review" data-r="review">Review Queue <span class="count" id="nav-review"></span></a>
+      <a href="#/audit" data-r="audit">Audit &amp; Reports</a>
+      <a href="#/sources" data-r="sources">Data Sources <span class="dot" id="nav-sources"></span></a>
+      <a href="#/team" data-r="team">Team</a>
+      <a href="#/settings" data-r="settings">Settings</a>
+    </nav>
+    <div class="side-foot">A screening aid, not legal advice.</div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div id="top-org" class="top-org"></div>
+      <div id="top-data" class="chip"></div>
+      <div id="top-plan" class="chip"></div>
+      <div class="spacer"></div>
+      <div id="top-user" class="top-user"></div>
+      <button id="lock" class="btn sm" type="button" title="Lock now">Lock</button>
+    </header>
+    <div id="banner"></div>
+    <main id="view" tabindex="-1"></main>
+  </div>
+</div>
+<div id="print-root" class="print-root"></div>
+<div id="modal-root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

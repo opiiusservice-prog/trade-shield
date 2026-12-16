@@ -1,0 +1,14 @@
+node_modules/
+pipeline/cache/
+pipeline/out/
+pipeline/__pycache__/
+pipeline/tests/__pycache__/
+.dev/
+.wrangler/
+*.local.json
+.env
+.env.*
+.dev.vars
+admin/private.jwk
+admin/licences.csv
+test-results/
