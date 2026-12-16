@@ -43,9 +43,10 @@ export async function publishLatest(env, log = console.log) {
   log(r.status === 201 ? `Published dataset release ${version} (${manifest.dataset.record_count} records) to the local server.` : `Release not published: ${await r.text()}`);
 }
 
-export async function start(port = PORT) {
-  const env = await localEnv(port);
-  await publishLatest(env);
+/** Start the local server. Tests pass their own `env` (fresh in-memory database) and `quiet`. */
+export async function start(port = PORT, { env: given, quiet = false } = {}) {
+  const env = given || (await localEnv(port));
+  await publishLatest(env, quiet ? () => {} : console.log);
   const sh = staticHeaders();
   const server = http.createServer(async (req, res) => {
     try {
@@ -74,7 +75,7 @@ export async function start(port = PORT) {
     }
   });
   await new Promise((ok) => server.listen(port, "127.0.0.1", ok));
-  console.log(`Hugo Trade Shield is running: http://localhost:${port}   (admin console: http://localhost:${port}/admin)`);
+  if (!quiet) console.log(`Hugo Trade Shield is running: http://localhost:${port}   (admin console: http://localhost:${port}/admin)`);
   return { server, env };
 }
 
