@@ -3,7 +3,7 @@
 import { fold, tokenize, toCountryCode, normId, IDENTIFIER_LABELS, FREE_MAIL, countryName, COMMON_WORDS, isVariant } from "./normalize.js";
 import { compareNames } from "./matcher.js";
 
-export const ENGINE_VERSION = "2.0.0";
+export const ENGINE_VERSION = "2.1.0";   // 2.1.0: unrelated words count as not found; balanced company scoring; typo-tolerant lookup
 
 /** Thresholds (0..1). They can be changed in Settings by an administrator.
  *  review: a name at or above this similarity becomes a potential match that needs review.
@@ -20,8 +20,11 @@ function variantKey(t) {
   for (const k of VKEY.keys()) if (isVariant(t, k)) { VKEY.set(t, VKEY.get(k)); return VKEY.get(k); }
   return null;
 }
+// Each word is found by its first two letters AND by its 1st+3rd letters, so a swap of the 2nd and 3rd letters
+// ("Presia" for "Persia") still reaches the listed name. The first letter must be right.
 const keysOf = (t) => {
   const out = [t.slice(0, 2)];
+  if (t.length >= 4) out.push(t[0] + t[2]);
   const v = variantKey(t);
   if (v) out.push(v);
   return out;
@@ -155,7 +158,7 @@ export function screen(index, partyIn, opts = {}) {
   if (Q.length && Q.join("").length >= 2) {
     for (const i of candidateNames(index, Q)) {
       const nm = index.names[i];
-      const cmp = compareNames(Q, nm.toks);
+      const cmp = compareNames(Q, nm.toks, false, index.records[nm.r].t !== "person");
       let score = cmp.score;
       if (score < th.nearMiss) continue;
       const exactRaw = nm.folded === qFold;
@@ -198,7 +201,7 @@ function explain(party, Q, qDropped, rec, nm, x, score, th) {
   const why = [];
   let matchType = "identifier";
   if (nm) {
-    const cmp = compareNames(Q, nm.toks, true);
+    const cmp = compareNames(Q, nm.toks, true, rec.t !== "person");
     matchType = x.name.exactRaw ? "exact" : cmp.kind === "exact" || cmp.kind === "reordered" ? "normalised" : cmp.kind === "joined" ? "normalised" : "fuzzy";
     const target = nm.alias ? `the listed alias “${nm.label}” of “${rec.n}”` : `the listed name “${rec.n}”`;
     if (matchType === "exact") why.push(`The name you entered is identical to ${target}.`);

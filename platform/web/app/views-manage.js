@@ -13,7 +13,7 @@ import { csvLine } from "../shared/report.js";
 import { partyReviewState } from "../shared/cases.js";
 import { changeVaultPassword, passwordProblems, MIN_PASSWORD } from "../shared/vault.js";
 import { exportBackup, restoreFromFile, restoreSnapshot, readLegacy, importLegacy } from "./backup.js";
-import { DEFAULT_THRESHOLDS } from "../shared/engine.js";
+import { DEFAULT_THRESHOLDS, ENGINE_VERSION } from "../shared/engine.js";
 
 const ro = () => !writable();
 const dis = (c) => (c ? raw("disabled") : "");
@@ -215,7 +215,7 @@ export async function settingsView(el, route) {
         ${can(role, "data.erase") ? html`<h3>Erase this device</h3><p class="muted small">Deletes this organisation's encrypted records from this browser. Download a backup first.</p><button class="btn red" data-erase>Erase local records</button>` : ""}
       </div>
     </div>
-    <p class="muted small">Hugo Trade Shield ${ctx.config.appVersion} · engine 2.0.0 · device ${ctx.deviceId.slice(0, 10)}…</p>`);
+    <p class="muted small">Hugo Trade Shield ${ctx.config.appVersion} · engine ${ENGINE_VERSION} · device ${ctx.deviceId.slice(0, 10)}…</p>`);
 
   el.onsubmit = async (e) => {
     e.preventDefault();

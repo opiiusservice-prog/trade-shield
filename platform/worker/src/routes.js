@@ -9,7 +9,7 @@ import { can, canAssignRole, ROLES } from "../../web/shared/permissions.js";
 import { signObject, sha256Hex, randomId, b64url, randomBytes, safeEqual, canonical } from "../../web/shared/cryptoutil.js";
 import { MANIFEST_SCHEMA } from "../../web/shared/manifest.js";
 
-export const APP_VERSION = "2.0.0";
+export const APP_VERSION = "2.1.0";
 const need = (sess, perm) => { if (!can(sess.role, perm)) throw new HttpError(403, "Your role does not allow this.", "forbidden"); };
 const HEX64 = /^[0-9a-f]{64}$/;
 const DEVICE_RE = /^[A-Za-z0-9_-]{16,64}$/;

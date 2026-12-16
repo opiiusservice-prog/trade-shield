@@ -1,0 +1,242 @@
+{
+ "datasetVersion": "2026.12.16.1234-52f0c030",
+ "records": 46108,
+ "thresholds": {
+  "review": 0.88,
+  "strong": 0.95,
+  "nearMiss": 0.8
+ },
+ "indexBuildMs": 2073,
+ "seed": 20261216,
+ "falseAlarms": {
+  "syntheticCompanies": {
+   "n": 3000,
+   "flagged": 193,
+   "byBand": {
+    "identifier": 0,
+    "strong": 33,
+    "possible": 160
+   },
+   "examples": [
+    {
+     "name": "Delta Trading Inc",
+     "matched": "DELAITE TRADING CO., LIMITED",
+     "list": "OFAC SDN List",
+     "score": 0.917
+    },
+    {
+     "name": "Beacon Shipping S.A.",
+     "matched": "U BEACON SHIPPING CO., LIMITED",
+     "list": "OFAC SDN List",
+     "score": 0.973
+    },
+    {
+     "name": "Golden Shipping S.A.",
+     "matched": "GOLDEN ENTERPRISE SHIPPING LIMITED",
+     "list": "OFAC SDN List",
+     "score": 0.944
+    },
+    {
+     "name": "Swift Parts Ltd",
+     "matched": "Pars Switch Co.",
+     "list": "Canada Autonomous Sanctions",
+     "score": 0.9
+    },
+    {
+     "name": "Eastern Electronics SARL",
+     "matched": "Eastech Electronics Limited",
+     "list": "Entity List (EL)",
+     "score": 0.915
+    },
+    {
+     "name": "Oak Trading S.A.",
+     "matched": "SRL OKAF TRADING",
+     "list": "OFAC SDN List",
+     "score": 0.891
+    },
+    {
+     "name": "Sapphire Marine Ltd",
+     "matched": "SAPPHIRE MARITIME LTD",
+     "list": "OFAC SDN List",
+     "score": 0.979
+    },
+    {
+     "name": "Evergreen Shipping S.A.",
+     "matched": "EVER SHINING LTD",
+     "list": "OFAC SDN List",
+     "score": 0.88
+    },
+    {
+     "name": "Eastern Chemicals Corp",
+     "matched": "EASTNINE CHEMICALS CO., LTD.",
+     "list": "OFAC SDN List",
+     "score": 0.915
+    },
+    {
+     "name": "Golden Electronics Corp",
+     "matched": "GOLDI ELECTRONICS S.A.",
+     "list": "OFAC SDN List",
+     "score": 0.926
+    },
+    {
+     "name": "Pine Logistics SARL",
+     "matched": "PIONEER LOGISTICS",
+     "list": "OFAC SDN List",
+     "score": 0.922
+    },
+    {
+     "name": "Silver Trading Corp",
+     "matched": "SILVER LINE METAL TRADING LLC",
+     "list": "OFAC SDN List",
+     "score": 0.892
+    },
+    {
+     "name": "Crown Auto Inc",
+     "matched": "CROWN AUTOMOBILES",
+     "list": "OFAC SDN List",
+     "score": 0.962
+    },
+    {
+     "name": "Prairie Marine SARL",
+     "matched": "PRAISE MARBLE LIMITED",
+     "list": "OFAC SDN List",
+     "score": 0.887
+    },
+    {
+     "name": "Golden Marine Pvt Ltd",
+     "matched": "GOLDEN ARGO MARINE SERVICES CO",
+     "list": "OFAC SDN List",
+     "score": 0.887
+    }
+   ],
+   "ms": 89494,
+   "rate": 6.43
+  },
+  "syntheticPeople": {
+   "n": 1000,
+   "flagged": 86,
+   "byBand": {
+    "identifier": 0,
+    "strong": 17,
+    "possible": 69
+   },
+   "examples": [
+    {
+     "name": "Mary Miller",
+     "matched": "MARY TERESA MILLER",
+     "list": "Denied Persons List (DPL)",
+     "score": 0.906
+    },
+    {
+     "name": "Lars Martin",
+     "matched": "Martin LARIOS GARCIA",
+     "list": "OFAC SDN List",
+     "score": 0.934
+    },
+    {
+     "name": "John Martin",
+     "matched": "JOHNATHON MARTIN SORIA",
+     "list": "Denied Persons List (DPL)",
+     "score": 0.889
+    },
+    {
+     "name": "David Davis",
+     "matched": "David Davidovich",
+     "list": "UK Sanctions List",
+     "score": 0.953
+    },
+    {
+     "name": "Lucia Martin",
+     "matched": "Luciano MARIN ARANGO",
+     "list": "OFAC SDN List",
+     "score": 0.92
+    },
+    {
+     "name": "Robert Garcia",
+     "matched": "Rigoberto GAXIOLA GARCIA",
+     "list": "OFAC SDN List",
+     "score": 0.931
+    },
+    {
+     "name": "Ana Sharma",
+     "matched": "Ansar al-Sharia",
+     "list": "EU Financial Sanctions",
+     "score": 0.918
+    },
+    {
+     "name": "Sofia Kumar",
+     "matched": "SOFIA K",
+     "list": "Canada Autonomous Sanctions",
+     "score": 0.95
+    },
+    {
+     "name": "Richard Smith",
+     "matched": "Richard Kelly Smyth",
+     "list": "ITAR Debarred (DTC)",
+     "score": 0.885
+    },
+    {
+     "name": "William Wilson",
+     "matched": "William WILSON",
+     "list": "OFAC SDN List",
+     "score": 1
+    },
+    {
+     "name": "Robert White",
+     "matched": "ROBERT WISE",
+     "list": "Denied Persons List (DPL)",
+     "score": 0.917
+    },
+    {
+     "name": "Raj Gupta",
+     "matched": "Rajesh GUPTA",
+     "list": "OFAC SDN List",
+     "score": 0.95
+    },
+    {
+     "name": "Wei Lee",
+     "matched": "WEI TA LEE COMPANY",
+     "list": "OFAC SDN List",
+     "score": 0.938
+    },
+    {
+     "name": "James Sato",
+     "matched": "JAMES J GATO",
+     "list": "Denied Persons List (DPL)",
+     "score": 0.922
+    },
+    {
+     "name": "Lucia Miller",
+     "matched": "Lucy MILLER",
+     "list": "OFAC SDN List",
+     "score": 0.934
+    }
+   ],
+   "ms": 36109,
+   "rate": 8.6
+  }
+ },
+ "detection": {
+  "exact": {
+   "n": 400,
+   "caught": 400,
+   "rate": 100
+  },
+  "lowercase_plus_legal_form": {
+   "n": 400,
+   "caught": 400,
+   "rate": 100
+  },
+  "one_transposed_letter": {
+   "n": 400,
+   "caught": 394,
+   "rate": 98.5
+  },
+  "words_reordered": {
+   "n": 400,
+   "caught": 400,
+   "rate": 100
+  }
+ },
+ "note": "Synthetic names are invented combinations of ordinary words; a real customer list will differ. Common person names legitimately resemble listed individuals more often."
+}

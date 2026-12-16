@@ -15,7 +15,7 @@ export async function exportBackup(password) {
   const st = ctx.state;
   st.lastBackupAt = new Date().toISOString();
   await appendEvent(st.audit, { type: "backup.exported", actor: actor(), data: { parties: st.parties.length, cases: st.cases.length, events: st.audit.length + 1 } });
-  const text = await makeBackup({ kind: "hugo-ts-workspace", state: st }, password, { app: "2.0.0", org: st.org.name });
+  const text = await makeBackup({ kind: "hugo-ts-workspace", state: st }, password, { app: "2.1.0", org: st.org.name });
   await save();
   download(`trade-shield-backup-${today()}.tsbackup`, text, "application/json");
 }

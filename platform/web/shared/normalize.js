@@ -69,11 +69,16 @@ export function fold(s) {
     .trim();
 }
 
+// Long legal-form words typed with letters in the wrong order ("Limtied", "Copmany") are treated as those words.
+const sortLetters = (w) => [...w].sort().join("");
+const SCRAMBLED_FORMS = new Map([...LEGAL_FORMS].filter((w) => w.length >= 6).map((w) => [w[0] + sortLetters(w), w]));
+const isLegalForm = (t) => LEGAL_FORMS.has(t) || (t.length >= 6 && SCRAMBLED_FORMS.has(t[0] + sortLetters(t)));
+
 /** Split a name into comparison tokens. Legal-form words are removed unless nothing else is left. */
 export function tokenize(name) {
   const all = fold(name).split(" ").filter(Boolean);
-  const kept = all.filter((t) => !LEGAL_FORMS.has(t));
-  return { tokens: kept.length ? kept : all, dropped: kept.length ? all.filter((t) => LEGAL_FORMS.has(t)) : [] };
+  const kept = all.filter((t) => !isLegalForm(t));
+  return { tokens: kept.length ? kept : all, dropped: kept.length ? all.filter((t) => isLegalForm(t)) : [] };
 }
 export const tokens = (name) => tokenize(name).tokens;
 

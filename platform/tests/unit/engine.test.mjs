@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildIndex, screen } from "../../web/shared/engine.js";
+import { buildIndex, screen, ENGINE_VERSION } from "../../web/shared/engine.js";
 import { fold, tokens, toCountryCode, normId, imoCheck } from "../../web/shared/normalize.js";
 import { compareNames, jaroWinkler } from "../../web/shared/matcher.js";
 import { MINI } from "../fixtures/mini-dataset.js";
@@ -157,7 +157,7 @@ test("thresholds are configurable", () => {
 test("result carries dataset version, engine version, timestamp and input", () => {
   const r = run({ name: "Velmora Marine", country: "United Arab Emirates" });
   assert.equal(r.datasetVersion, "test-2026-12-16");
-  assert.equal(r.engineVersion, "2.0.0");
+  assert.equal(r.engineVersion, ENGINE_VERSION);
   assert.ok(Date.parse(r.screenedAt));
   assert.equal(r.input.country, "AE");
 });
@@ -171,4 +171,27 @@ test("compareNames exposes unmatched words", () => {
   const c = compareNames(["acme", "zorvath"], ["zorvath", "heavy", "industries"], true);
   assert.ok(c.onlyQuery.includes("acme"));
   assert.ok(c.onlyListed.includes("heavy"));
+});
+
+// regressions found by platform/tools/false-positive-corpus.mjs against the real dataset (16 Dec 2026)
+const T = (s) => tokens(s);
+test("one shared word plus unrelated words is not an alert for a company", () => {
+  assert.ok(compareNames(T("Eastern Imports Corp"), T("Eastern Pearl"), false, true).score < 0.88);
+  assert.ok(compareNames(T("Rock Pharma Pvt Ltd"), T("Polar Rock"), false, true).score < 0.88);
+  assert.ok(compareNames(T("Sapphire Metals SpA"), T("Star Sapphire Co Ltd"), false, true).score < 0.88);
+});
+test("a typed company name found whole inside a longer listed name still alerts", () => {
+  assert.ok(compareNames(T("Mahan Air"), T("Mahan Air General Trading LLC"), false, true).score >= 0.88);
+});
+test("an individual's extra middle name on the list does not hide the match", () => {
+  assert.ok(compareNames(T("Ivan Petrov"), T("Ivan Sergeyevich Petrov"), false, false).score >= 0.88);
+});
+test("misspelled long legal-form words are ignored like the correct spelling", () => {
+  assert.deepEqual(T("Tida Co., Liimted"), ["tida"]);
+  assert.deepEqual(T("Copmany Limited Komax"), ["komax"]);
+});
+test("a swap of the 2nd and 3rd letters still finds the listed name", () => {
+  const ix = buildIndex({ version: "t", records: [{ id: "x:1", src: "x", list: "Test list", auth: "Test", t: "entity", n: "Persia Zorvath Bank" }] });
+  const r = screen(ix, { name: "Presia Zorvath Bank" });
+  assert.equal(r.potentialMatches[0]?.recordId, "x:1");
 });

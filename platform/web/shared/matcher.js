@@ -34,8 +34,12 @@ export function tokenSim(a, b) {
 
 const weight = (t) => Math.min(t.length, 8) * (COMMON_WORDS.has(t) ? 0.3 : 1);
 
+// A word less than this similar to every word of the other name counts as not found (0), not as a partial match:
+// Jaro-Winkler gives unrelated short words 0.5-0.7, which made one shared word look like most of a match.
+export const WORD_FLOOR = 0.8;
+
 // how well every word of A is found in B, weighted by word length (common words weigh less)
-function side(A, B, pairs) {
+function side(A, B, pairs, floor = true) {
   let s = 0, w = 0;
   for (const a of A) {
     let best = { sim: 0, how: "none" }, with_ = "";
@@ -46,7 +50,7 @@ function side(A, B, pairs) {
     }
     if (pairs) pairs.push({ query: a, listed: with_, sim: Math.round(best.sim * 1000) / 1000, how: best.how });
     const wt = weight(a);
-    s += best.sim * wt; w += wt;
+    s += (floor && best.sim < WORD_FLOOR ? 0 : best.sim) * wt; w += wt;
   }
   return w ? s / w : 0;
 }
@@ -56,8 +60,9 @@ function side(A, B, pairs) {
  * Returns { score, kind, pairs, onlyQuery, onlyListed }. kind is "exact" (same words, same order),
  * "reordered" (same words, other order), "joined" (same letters, different spacing) or "fuzzy".
  * Word order never matters to the score, so "Ivanov Ivan" and "Ivan Ivanov" compare equal.
+ * `balanced` weighs both names equally (use it for anything that is not an individual).
  */
-export function compareNames(Q, N, explain = false) {
+export function compareNames(Q, N, explain = false, balanced = false) {
   if (!Q.length || !N.length) return { score: 0, kind: "none" };
   const q = Q.join(" "), n = N.join(" ");
   if (q === n) return { score: 1, kind: "exact", pairs: explain ? Q.map((t) => ({ query: t, listed: t, sim: 1, how: "exact" })) : undefined, onlyQuery: [], onlyListed: [] };
@@ -66,9 +71,13 @@ export function compareNames(Q, N, explain = false) {
   if (Q.join("") === N.join("") && Q.join("").length >= 6)
     return { score: 0.98, kind: "joined", pairs: explain ? [{ query: Q.join(" "), listed: N.join(" "), sim: 0.98, how: "spacing" }] : undefined, onlyQuery: [], onlyListed: [] };
   const pairs = explain ? [] : null;
-  const a = side(Q, N, pairs), b = side(N, Q, null);
-  // every typed word should be found; extra words in the listed name cost less (middle names, long official names)
-  let score = (2 * a + b) / 3;
+  const a = side(Q, N, pairs), b = side(N, Q, null, balanced);
+  // Every typed word should be found. For individuals, extra words in the listed name cost less (middle names,
+  // patronymics). For companies, vessels and other records ("balanced"), an unmatched distinctive word on either
+  // side counts fully: "Eastern Imports" is not "Eastern Pearl" (measured: platform/tools/false-positive-corpus.mjs).
+  // When every typed word is found inside a longer listed company name ("Mahan Air" in "Mahan Air General Trading"),
+  // it still alerts: related companies and subsidiaries must not be missed.
+  let score = !balanced ? (2 * a + b) / 3 : a >= 0.95 ? 0.75 * a + 0.25 * b : (a + b) / 2;
   if (Q.length === 1 && N.length > 2) score *= 0.93;   // one typed word should not hit every long name
   if (N.length === 1 && Q.length > 1) score *= 0.9;    // a one-word listed name (often a vessel) should not hit full names
   const out = { score: Math.round(score * 1000) / 1000, kind: "fuzzy" };
