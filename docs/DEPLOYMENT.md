@@ -11,7 +11,7 @@ The live GitHub Pages demo keeps running from `main` and is not touched by any o
 |---|---|---|
 | Cloudflare Workers **Paid** | US$5/month | Password hashing and dataset hashing need more than the Free plan's 10 ms CPU per request |
 | D1, R2 | included at this size | ~21 MB per dataset release; old releases are not deleted automatically (about 7.5 GB a year if published daily: delete old ones by hand) |
-| Domain | already owned | **shield.opiius.online** (production), **shield-staging.opiius.online** (staging), set in `wrangler.toml` |
+| Domain | already owned | **opiius.online** (production), **shield-staging.opiius.online** (staging), set in `wrangler.toml` |
 | Dodo Payments | a fee per successful payment (see Dodo's pricing page) | only when billing is switched on |
 
 ## Step 1: staging (approval needed)

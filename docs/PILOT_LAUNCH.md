@@ -1,4 +1,4 @@
-# Pilot launch checklist (shield.opiius.online)
+# Pilot launch checklist (opiius.online)
 
 The code is ready for a small pilot (1–3 friendly companies). These steps need **you**: they create accounts,
 cost money, or change something public. Do them in order. Tick each box.
@@ -27,6 +27,10 @@ node ..\tools\make-keys.mjs --out "$env:USERPROFILE\trade-shield-secrets\product
 
   Then run each `npx wrangler secret put …` line it prints. Paste the value when asked. Never paste keys into chat or email.
 
+- [ ] 5a. **Free up opiius.online (this takes down the old OPIIUS agency site).** In Cloudflare → opiius.online → DNS → Records,
+  delete the records named `opiius.online` and `www` of type **A, AAAA or CNAME** (they point to GitHub Pages).
+  Do **not** delete MX or TXT records (those are for email). Then in the GitHub repo of the old site → Settings → Pages,
+  remove the custom domain. Keep the repo if you want the old site's files.
 - [ ] 5. Create the database tables and go live on your domain:
 
 ```powershell
@@ -34,7 +38,7 @@ npx wrangler d1 migrations apply trade-shield --remote
 npx wrangler deploy
 ```
 
-  The deploy creates **shield.opiius.online** (one new sub-domain). Your main opiius.online site is not changed.
+  The deploy puts Trade Shield on **opiius.online** and **www.opiius.online**. If it says the domain is already in use, step 5a is not finished.
 
 - [ ] 6. Make yourself the OPIIUS admin (it prints one SQL line; run it):
 
@@ -49,10 +53,10 @@ npx wrangler d1 execute trade-shield --remote --command "<the printed SQL>"
 cd ..\..
 python pipeline/build.py
 $env:TS_PIPELINE_TOKEN = (Get-Content "$env:USERPROFILE\trade-shield-secrets\production\secrets-<date>.json" -Raw | ConvertFrom-Json).PIPELINE_TOKEN
-node platform/tools/publish-release.mjs --server https://shield.opiius.online
+node platform/tools/publish-release.mjs --server https://opiius.online
 ```
 
-- [ ] 8. Open https://shield.opiius.online, start a pilot with a test company, load the samples, screen a name. Open https://shield.opiius.online/admin.
+- [ ] 8. Open https://opiius.online, start a pilot with a test company, load the samples, screen a name. Open https://opiius.online/admin.
 
 ## B. Dodo Payments, TEST mode first (you sign in yourself)
 
@@ -60,7 +64,7 @@ node platform/tools/publish-release.mjs --server https://shield.opiius.online
   - “Hugo Trade Shield”: **Subscription**, US$120, every 1 month, tax category SaaS. Copy its `pdt_…` id.
   - “Hugo Trade Shield setup”: **One-time**, US$6, tax category SaaS. Copy its `pdt_…` id.
 - [ ] 10. Developer → API keys → create a **test** key (starts `dodo_test_`).
-- [ ] 11. Developer → Webhooks → add `https://shield.opiius.online/api/billing/webhook`, events:
+- [ ] 11. Developer → Webhooks → add `https://opiius.online/api/billing/webhook`, events:
   `subscription.active, subscription.renewed, subscription.updated, subscription.on_hold, subscription.past_due, subscription.cancelled, subscription.expired, subscription.failed, subscription.paused, subscription.unpaused, subscription.plan_changed, payment.succeeded, payment.failed`. Copy its signing secret (`whsec_…`).
 - [ ] 12. Load them (in `platform\worker`):
 
@@ -78,8 +82,33 @@ If step 14 does not match, stop and tell Claude what you see (admin console → 
 
 ## C. Live payments (separate decision, later)
 
-Only after B works end to end. Live mode needs: live products, a live key (`dodo_live_…`), a live webhook endpoint and its secret, and **both** of these settings in `wrangler.toml` `[vars]`:
-`DODO_PAYMENTS_ENVIRONMENT = "live_mode"` and `BILLING_LIVE_APPROVED = "yes"`. Without both, the app refuses live keys.
+Only after B works end to end. Test mode and live mode share nothing in Dodo: new products, new key, new webhook, new secret.
+
+- [ ] 15. Dodo dashboard: business verification (KYC) shows **approved**. Live mode does not work before that.
+- [ ] 16. Switch the dashboard to **Live mode**. Create the same two products again (US$120/month subscription, US$6 one-time, tax category SaaS). Copy both new `pdt_…` ids.
+- [ ] 17. Developer → API keys → create a **live** key (starts `dodo_live_`).
+- [ ] 18. Developer → Webhooks (still in Live mode) → add `https://opiius.online/api/billing/webhook` with the same events as step 11. Copy its new `whsec_…` secret.
+- [ ] 19. Replace the four test values with the live ones (in `platform\worker`). Paste each when asked:
+
+```powershell
+npx wrangler secret put DODO_PAYMENTS_API_KEY
+npx wrangler secret put DODO_PAYMENTS_WEBHOOK_KEY
+npx wrangler secret put DODO_PRODUCT_MONTHLY
+npx wrangler secret put DODO_PRODUCT_SETUP
+```
+
+- [ ] 20. In `wrangler.toml`, under `[vars]`, add these two lines, then `npx wrangler deploy`:
+
+```toml
+DODO_PAYMENTS_ENVIRONMENT = "live_mode"
+BILLING_LIVE_APPROVED = "yes"
+```
+
+  Without both lines and a `dodo_live_` key, the app refuses to take payments (it never falls into live mode by accident).
+- [ ] 21. One real purchase with your own card on a test company (US$126). Check Settings shows “Subscription” and the admin console shows it active. Then refund it in the Dodo dashboard and cancel the subscription.
+- [ ] 22. Turn on Dodo's email alerts for failed payments and disputes. Check the admin console → Security events once a week for `billing.unmatched` or `billing.bad_signature`.
+
+To go back to test mode: remove the two lines from step 20, put the test values back (step 12), and deploy.
 
 ## D. Optional: password reset by email
 

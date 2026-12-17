@@ -13,9 +13,13 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-# Production address on Rishi's domain (opiius.online is already on Cloudflare). On the first deploy Cloudflare creates
-# the DNS record for this one sub-domain only; the main opiius.online site is not touched.
-routes = [{ pattern = "shield.opiius.online", custom_domain = true }]
+# Production address = Rishi's main domain (opiius.online is on Cloudflare). This REPLACES the old OPIIUS agency site
+# (GitHub Pages). Before the first deploy, delete the old A/AAAA/CNAME records for opiius.online and www in Cloudflare DNS
+# (keep MX/TXT mail records), or the deploy fails because the names are already taken. www serves the same app.
+routes = [
+  { pattern = "opiius.online", custom_domain = true },
+  { pattern = "www.opiius.online", custom_domain = true },
+]
 
 # Password hashing (PBKDF2) and dataset hashing need more than the Free plan's 10 ms CPU per request.
 # Workers Paid (US$5/month) allows up to 5 minutes of CPU; 30 s is plenty.
@@ -29,7 +33,7 @@ not_found_handling = "none"
 run_worker_first = ["/api/*"]
 
 [vars]
-APP_ORIGIN = "https://shield.opiius.online"
+APP_ORIGIN = "https://opiius.online,https://www.opiius.online"   # first one is used in links and payment return pages
 SIGNUP_MODE = "open"          # "closed" = only invited organisations (OPIIUS opens pilots by hand)
 
 [[d1_databases]]

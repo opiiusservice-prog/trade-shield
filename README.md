@@ -8,7 +8,7 @@ This repository holds two things:
 | Folder | What it is | Status |
 |---|---|---|
 | repository root (`index.html`, `app/`, `match.js`, `lists.json`) | The original free name check and desk app | **Live** at https://opiiusservice-prog.github.io/trade-shield/ (GitHub Pages, `main` branch). Unchanged by this branch. |
-| `platform/`, `pipeline/`, `docs/` | The new platform: encrypted local workspace, signed official-source data, review workflow, accounts, pilots and billing | **Not deployed.** Runs on your PC. Launch steps for shield.opiius.online: `docs/PILOT_LAUNCH.md`. |
+| `platform/`, `pipeline/`, `docs/` | The new platform: encrypted local workspace, signed official-source data, review workflow, accounts, pilots and billing | **Not deployed.** Runs on your PC. Launch steps for opiius.online: `docs/PILOT_LAUNCH.md`. |
 
 ## What the new platform does
 
@@ -47,7 +47,7 @@ npm run security:scan             # fails if anything secret-looking is tracked
 npm run measure:false-positives   # false-alarm and detection rates on the real dataset
 ```
 
-Results are in `docs/TEST_REPORT.md`. To launch a pilot on shield.opiius.online, follow `docs/PILOT_LAUNCH.md`.
+Results are in `docs/TEST_REPORT.md`. To launch a pilot on opiius.online, follow `docs/PILOT_LAUNCH.md`.
 
 ## Documents
 
