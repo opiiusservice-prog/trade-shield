@@ -1,5 +1,7 @@
 # Deployment
 
+For the first pilot, follow `PILOT_LAUNCH.md` (a tick-box version of this page).
+
 **Nothing has been deployed.** Every step below needs Rishi's approval because it creates accounts, costs money or changes something public.
 The live GitHub Pages demo keeps running from `main` and is not touched by any of this.
 
@@ -9,8 +11,8 @@ The live GitHub Pages demo keeps running from `main` and is not touched by any o
 |---|---|---|
 | Cloudflare Workers **Paid** | US$5/month | Password hashing and dataset hashing need more than the Free plan's 10 ms CPU per request |
 | D1, R2 | included at this size | ~21 MB per dataset release; old releases are not deleted automatically (about 7.5 GB a year if published daily: delete old ones by hand) |
-| Domain (optional) | ~US$10/year | otherwise `trade-shield.<account>.workers.dev` |
-| Stripe | 2.9% + 30¢ per card payment (US) | only when billing is switched on |
+| Domain | already owned | **shield.opiius.online** (production), **shield-staging.opiius.online** (staging), set in `wrangler.toml` |
+| Dodo Payments | a fee per successful payment (see Dodo's pricing page) | only when billing is switched on |
 
 ## Step 1: staging (approval needed)
 
@@ -45,14 +47,15 @@ node platform/tools/publish-release.mjs --server https://trade-shield-staging.<a
 
 Check: open staging, start a pilot, create a workspace, load samples, run a screening. Then `npm run test:e2e` locally again.
 
-## Step 2: Stripe in test mode (approval needed)
+## Step 2: Dodo Payments in test mode (approval needed)
 
-1. In Stripe (test mode): create product “Hugo Trade Shield”, a recurring price US$120/month and a one-time price US$6.
-2. Add a webhook endpoint `https://<staging>/api/billing/webhook` for: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`.
-3. Load secrets: `STRIPE_SECRET_KEY` (test key), `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_SETUP` with `npx wrangler secret put … --env staging`.
-4. Pay with Stripe's test card in staging; confirm the organisation turns “active” in the admin console.
+Dodo Payments is the Merchant of Record: it is the legal seller, handles sales tax and receipts. The exact clicks are in `PILOT_LAUNCH.md` part B.
+Secrets: `DODO_PAYMENTS_API_KEY` (test key), `DODO_PAYMENTS_WEBHOOK_KEY`, `DODO_PRODUCT_MONTHLY`, `DODO_PRODUCT_SETUP`.
+Webhook endpoint: `https://<address>/api/billing/webhook`. Signatures are checked on the raw body (Standard Webhooks), stale or edited
+deliveries are refused, each `webhook-id` is applied once, and the subscription is re-read from Dodo so late webhooks cannot undo newer state.
 
 Without these secrets, “Subscribe” explains that online payment is not set up and OPIIUS activates accounts by hand (admin → Activate).
+Live mode is refused unless `DODO_PAYMENTS_ENVIRONMENT = "live_mode"`, `BILLING_LIVE_APPROVED = "yes"` and a `dodo_live_` key are all present.
 
 ## Step 3: production (approval needed)
 
@@ -66,5 +69,5 @@ Run the pipeline daily and publish (see `OPERATIONS.md`). The Worker's own cron 
 ## Not to do without a separate decision
 
 - Do not point the GitHub Pages site or its domain at the Worker.
-- Do not switch Stripe to live keys before a successful test-mode payment and refund.
+- Do not switch Dodo to live mode before a successful test-mode payment, cancellation and refund.
 - Do not delete or rotate signing keys without reading “Key rotation” in `OPERATIONS.md` (rotating the dataset key means shipping the new public key to every app).

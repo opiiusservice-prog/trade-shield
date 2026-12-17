@@ -165,6 +165,23 @@ test("end to end: onboarding, screening, bulk import, review, shipment report, a
       await env.DB.prepare("UPDATE orgs SET pilot_expires = ? WHERE id = ?").bind(new Date(Date.now() + 864e5).toISOString(), org.id).run();
     });
 
+    await t.test("forgotten account password: reset link, new password, sign in again", async () => {
+      await env.DB.prepare("UPDATE users SET platform_admin = 1").run();          // only to make a link; OPIIUS staff do this in the admin console
+      const link = await page.run(`const r = await fetch('/api/admin/reset-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'owner@e2e.test' }) }); return (await r.json()).link;`);
+      await env.DB.prepare("UPDATE users SET platform_admin = 0").run();
+      await page.run(`await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return true;`);
+      await page.reload(link.slice(ORIGIN.length + 1));
+      await page.until("document.querySelector('#gate input[name=password2]')");
+      const NEW = ACCOUNT_PW + "-new";
+      await page.run(`const f = document.querySelector('#gate form'); f.password.value = f.password2.value = ${JSON.stringify(NEW)}; f.requestSubmit(); return true;`);
+      await page.until(`${text("#gate")}.includes('Your account password was changed')`);
+      await page.run(`document.querySelector('[data-forgot]').click(); return true;`);
+      await page.until(`${text("#gate")}.includes('Ask your organisation')`);       // no email service configured: tells them who to ask
+      await page.run(`document.querySelector('[data-back]').click(); await wait(100);
+        const f = document.querySelector('#gate form'); f.email.value = 'owner@e2e.test'; f.password.value = ${JSON.stringify(NEW)}; f.requestSubmit(); return true;`);
+      await page.until("document.querySelector('#gate form input[name=p]')");    // signed in again: workspace unlock screen
+    });
+
     await t.test("a removed device cannot open the workspace", async () => {
       await env.DB.prepare("UPDATE devices SET revoked_at = ?").bind(new Date().toISOString()).run();
       await page.reload("#/overview");

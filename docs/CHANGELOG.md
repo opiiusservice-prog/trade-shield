@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0 — 17 Dec 2026 (branch `security-migration`, not deployed)
+
+- Billing moved from Stripe to **Dodo Payments** (test mode by default; live mode needs an explicit approval setting). Checkout with plan + setup fee, customer portal, signed and idempotent webhooks.
+- **Account password reset**: one-time links from the organisation owner/admin or OPIIUS; optional reset emails through Resend.
+- Production address set to **shield.opiius.online** (staging: shield-staging.opiius.online).
+- Local database migrations now run once each, like Cloudflare's.
+- Tests: 82 unit/integration, 10 end-to-end.
+
 ## 2.1.0 — 16 Dec 2026 (branch `security-migration`, not deployed)
 
 New platform alongside the unchanged live demo.

@@ -8,7 +8,7 @@ This repository holds two things:
 | Folder | What it is | Status |
 |---|---|---|
 | repository root (`index.html`, `app/`, `match.js`, `lists.json`) | The original free name check and desk app | **Live** at https://opiiusservice-prog.github.io/trade-shield/ (GitHub Pages, `main` branch). Unchanged by this branch. |
-| `platform/`, `pipeline/`, `docs/` | The new platform: encrypted local workspace, signed official-source data, review workflow, accounts, pilots and billing | **Not deployed.** Runs on your PC. Deployment needs your approval (see `docs/DEPLOYMENT.md`). |
+| `platform/`, `pipeline/`, `docs/` | The new platform: encrypted local workspace, signed official-source data, review workflow, accounts, pilots and billing | **Not deployed.** Runs on your PC. Launch steps for shield.opiius.online: `docs/PILOT_LAUNCH.md`. |
 
 ## What the new platform does
 
@@ -18,7 +18,7 @@ This repository holds two things:
 - Keeps customer records **encrypted on the customer's own device** (AES-256-GCM, key from their workspace password). The server never receives them.
 - Keeps a tamper-evident activity record (SHA-256 hash chain) whose head is anchored on the server with a signed time receipt.
 - Bulk CSV/XLSX import, automatic re-screening when the data changes, shipment screening, screening activity reports (print to PDF, CSV).
-- Accounts, organisations, 5 roles, 30-day pilot, US$120/month + US$6 setup, Stripe (test mode until approved), OPIIUS admin console.
+- Accounts, organisations, 5 roles, password reset links, 30-day pilot, US$120/month + US$6 setup through Dodo Payments (test mode until approved), OPIIUS admin console.
 
 ## Run it on this PC
 
@@ -40,14 +40,14 @@ node platform/tools/create-admin.mjs --local --email you@example.com --name "You
 ## Tests
 
 ```powershell
-npm test                          # unit + integration (72 tests)
-npm run test:e2e                  # real Chrome/Edge, full flow (9 steps, about 75 seconds)
+npm test                          # unit + integration (82 tests)
+npm run test:e2e                  # real Chrome/Edge, full flow (10 steps, about 75 seconds)
 npm run test:pipeline             # data pipeline (14 tests)
 npm run security:scan             # fails if anything secret-looking is tracked
 npm run measure:false-positives   # false-alarm and detection rates on the real dataset
 ```
 
-Results from 16 Dec 2026 are in `docs/TEST_REPORT.md`.
+Results are in `docs/TEST_REPORT.md`. To launch a pilot on shield.opiius.online, follow `docs/PILOT_LAUNCH.md`.
 
 ## Documents
 

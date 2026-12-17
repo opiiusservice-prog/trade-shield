@@ -16,7 +16,7 @@
    A release is refused if it has fewer than 15,000 records or 2+ sources unavailable.
 2. **Worker** (`platform/worker/`): one Cloudflare Worker with D1 (SQLite) and R2. Holds accounts, organisations, memberships,
    sessions, invitations, devices, entitlements, audit-anchor hashes, dataset releases, source checks, security events, error reports,
-   rate limits and billing events. **No customer screening records.** Signs three kinds of things with three separate keys:
+   rate limits, billing events, checkout records and password-reset hashes. **No customer screening records.** Signs three kinds of things with three separate keys:
    entitlement tokens, dataset manifests, audit-anchor receipts.
 3. **Browser app** (`platform/web/`): no build step, plain ES modules, strict Content Security Policy (`script-src 'self'`, no inline script).
    The same pure modules in `platform/web/shared/` run in the browser, the Worker and the Node tests.
@@ -52,7 +52,7 @@ dataset version arrives and records new, removed and changed matches. Every chan
 ```
 pipeline/           adapters.py build.py common.py tests/
 platform/web/       index.html admin.html app.css _headers  app/ (page code)  shared/ (engine, crypto, workflow)
-platform/worker/    src/ (routes, auth, entitlements, stripe, sources, keys, http)  migrations/  wrangler.toml
+platform/worker/    src/ (routes, auth, entitlements, dodo, mail, sources, keys, http)  migrations/  wrangler.toml
 platform/dev/       local D1/R2 shims and dev environment      platform/dev-server.mjs
 platform/tools/     make-keys, create-admin, publish-release, secret-scan, false-positive-corpus
 platform/tests/     unit/ integration/ e2e/ fixtures/

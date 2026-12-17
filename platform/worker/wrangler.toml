@@ -1,7 +1,9 @@
 # Cloudflare Worker configuration for Hugo Trade Shield. NO SECRETS IN THIS FILE.
 # Secrets are loaded with `npx wrangler secret put <NAME>` (see docs/DEPLOYMENT.md):
 #   ENTITLEMENT_SIGNING_KEY, DATASET_SIGNING_KEY, AUDIT_SIGNING_KEY, PIPELINE_TOKEN, IP_HASH_SALT
-#   optional (billing): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_SETUP
+#   optional (billing, Dodo Payments): DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY, DODO_PRODUCT_MONTHLY, DODO_PRODUCT_SETUP
+#   optional (password reset by email, Resend): RESEND_API_KEY, MAIL_FROM
+# Billing stays in Dodo TEST mode unless DODO_PAYMENTS_ENVIRONMENT = "live_mode" AND BILLING_LIVE_APPROVED = "yes" AND the key is a live key.
 #
 # Before the first deploy, replace the two REPLACE_WITH_* ids below with the ids printed by:
 #   npx wrangler d1 create trade-shield
@@ -10,6 +12,10 @@ name = "trade-shield"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
+
+# Production address on Rishi's domain (opiius.online is already on Cloudflare). On the first deploy Cloudflare creates
+# the DNS record for this one sub-domain only; the main opiius.online site is not touched.
+routes = [{ pattern = "shield.opiius.online", custom_domain = true }]
 
 # Password hashing (PBKDF2) and dataset hashing need more than the Free plan's 10 ms CPU per request.
 # Workers Paid (US$5/month) allows up to 5 minutes of CPU; 30 s is plenty.
@@ -23,7 +29,7 @@ not_found_handling = "none"
 run_worker_first = ["/api/*"]
 
 [vars]
-APP_ORIGIN = "https://REPLACE_WITH_YOUR_APP_ORIGIN"
+APP_ORIGIN = "https://shield.opiius.online"
 SIGNUP_MODE = "open"          # "closed" = only invited organisations (OPIIUS opens pilots by hand)
 
 [[d1_databases]]
@@ -42,6 +48,7 @@ crons = ["15 6 * * *"]
 
 [env.staging]
 name = "trade-shield-staging"
-vars = { APP_ORIGIN = "https://REPLACE_WITH_STAGING_ORIGIN", SIGNUP_MODE = "closed" }
+routes = [{ pattern = "shield-staging.opiius.online", custom_domain = true }]
+vars = { APP_ORIGIN = "https://shield-staging.opiius.online", SIGNUP_MODE = "closed" }
 d1_databases = [{ binding = "DB", database_name = "trade-shield-staging", database_id = "REPLACE_WITH_STAGING_D1_ID", migrations_dir = "migrations" }]
 r2_buckets = [{ binding = "DATASETS", bucket_name = "trade-shield-staging-datasets" }]

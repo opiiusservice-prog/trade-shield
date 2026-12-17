@@ -51,9 +51,20 @@ async function orgs(el) {
     <div class="card"><div class="tw"><table><thead><tr><th>Organisation</th><th>Plan</th><th>Pilot ends / paid until</th><th>Setup fee</th><th>Devices</th><th>Billing</th><th>Actions</th></tr></thead><tbody>
     ${orgs.map((o) => html`<tr><td><b>${o.name}</b><div class="small muted">${o.id} · created ${utc(o.created_at)}</div>${o.suspended_reason ? html`<div class="small">Suspended: ${o.suspended_reason}</div>` : ""}</td>
       <td>${PLAN(o.state)}<div class="small muted">${o.status}${o.subscription_status && o.subscription_status !== "none" ? " · " + o.subscription_status : ""}</div></td>
-      <td>${o.status === "pilot" ? utc(o.pilot_expires) : utc(o.current_period_end)}</td><td>${o.setup_fee_status}</td><td>limit ${o.device_limit}</td><td>${o.stripe_customer_id ? "Stripe" : "—"}</td>
-      <td><select data-org="${o.id}" data-name="${o.name}"><option value="">Choose…</option><option value="extend_pilot">Extend pilot</option><option value="activate_manual">Activate (paid outside Stripe)</option><option value="waive_setup_fee">Waive setup fee</option><option value="set_device_limit">Set device limit</option><option value="revoke_devices">Remove all devices</option><option value="suspend">Suspend</option><option value="reinstate">Reinstate</option></select></td></tr>`)}
-    </tbody></table></div></div>`);
+      <td>${o.status === "pilot" ? utc(o.pilot_expires) : utc(o.current_period_end)}</td><td>${o.setup_fee_status}</td><td>limit ${o.device_limit}</td><td>${o.dodo_customer_id ? "Dodo" : "—"}</td>
+      <td><select data-org="${o.id}" data-name="${o.name}"><option value="">Choose…</option><option value="extend_pilot">Extend pilot</option><option value="activate_manual">Activate (paid outside Dodo)</option><option value="waive_setup_fee">Waive setup fee</option><option value="set_device_limit">Set device limit</option><option value="revoke_devices">Remove all devices</option><option value="suspend">Suspend</option><option value="reinstate">Reinstate</option></select></td></tr>`)}
+    </tbody></table></div></div>
+    <div class="card"><h2>Account password reset link</h2>
+      <p class="muted small">For a person who forgot their account password and cannot get a link from their own organisation's owner. Check who is asking first. The link works once, for 48 hours, and signs them out everywhere. It cannot recover a workspace password.</p>
+      <form data-reset class="row"><input type="email" name="email" placeholder="their account email" required><button class="btn">Make link</button></form>
+      <div data-reset-out></div></div>`);
+  el.querySelector("[data-reset]").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await API.post("/api/admin/reset-link", { email: e.target.email.value });
+      render(el.querySelector("[data-reset-out]"), html`<p>Send this link to them yourself (valid ${r.hours} hours):</p><input type="text" readonly value="${r.link}">`);
+    } catch (x) { fail(x); }
+  };
   el.onchange = (e) => {
     const s = e.target.closest("[data-org]"); if (!s || !s.value) return;
     const action = s.value; s.value = "";

@@ -332,25 +332,6 @@ test("admin console API is invisible to non-admins and every admin action is log
   assert.ok(!JSON.stringify(orgs).includes("pw_hash"));
 });
 
-test("Stripe webhook: only correctly signed events are applied, once", async () => {
-  const env = await testEnv({ STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_test_secret", STRIPE_PRICE_MONTHLY: "price_m", STRIPE_PRICE_SETUP: "price_s" });
-  const c = await signupOrg(env);
-  const orgId = (await c.get("/api/me")).data.org.id;
-  const event = JSON.stringify({ id: "evt_1", type: "checkout.session.completed", data: { object: { client_reference_id: orgId, customer: "cus_1", subscription: "sub_1" } } });
-  const t = Math.floor(Date.now() / 1000);
-  const key = await subtle.importKey("raw", utf8("whsec_test_secret"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = hex(await subtle.sign("HMAC", key, utf8(`${t}.${event}`)));
-  const send = (s, body = event) => handle(new Request(ORIGIN + "/api/billing/webhook", { method: "POST", headers: { "Stripe-Signature": s, "Content-Type": "application/json" }, body }), env);
-  assert.equal((await send(`t=${t},v1=${"0".repeat(64)}`)).status, 400);
-  assert.equal((await send(`t=${t - 1000},v1=${sig}`)).status, 400, "old timestamps rejected (replay)");
-  assert.equal((await send(`t=${t},v1=${sig}`, event.replace("cus_1", "cus_2"))).status, 400, "edited body rejected");
-  assert.equal((await send(`t=${t},v1=${sig}`)).status, 200);
-  const org = await env.DB.prepare("SELECT status, setup_fee_status FROM orgs WHERE id = ?").bind(orgId).first();
-  assert.deepEqual({ ...org }, { status: "active", setup_fee_status: "paid" });
-  const again = await (await send(`t=${t},v1=${sig}`)).json();
-  assert.equal(again.duplicate, true);
-});
-
 test("checkout refuses cleanly when payments are not configured, and only owners may start it", async () => {
   const env = await testEnv();
   const owner = await signupOrg(env);

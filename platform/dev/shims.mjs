@@ -28,8 +28,16 @@ export class D1Shim {
     catch (e) { this.db.exec("ROLLBACK"); throw e; }
   }
   async exec(sql) { this.db.exec(sql); }
+  /** Apply each migration file once, in order, like `wrangler d1 migrations apply` (which records them in d1_migrations). */
   migrate(dir) {
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) this.db.exec(fs.readFileSync(path.join(dir, f), "utf8"));
+    this.db.exec("CREATE TABLE IF NOT EXISTS d1_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)");
+    const done = new Set(this.db.prepare("SELECT name FROM d1_migrations").all().map((r) => r.name));
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
+      if (done.has(f)) continue;
+      // databases made before this tracking existed already hold 0001: its statements are all IF NOT EXISTS, so re-running is safe
+      this.db.exec(fs.readFileSync(path.join(dir, f), "utf8"));
+      this.db.prepare("INSERT INTO d1_migrations(name, applied_at) VALUES(?, ?)").run(f, new Date().toISOString());
+    }
   }
 }
 

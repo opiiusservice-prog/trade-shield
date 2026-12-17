@@ -19,11 +19,12 @@
 | Task | Where |
 |---|---|
 | Extend a pilot | Admin → Organisations → Extend pilot (days) |
-| Activate after a bank transfer | Admin → Organisations → Activate (paid outside Stripe) — only after the money has arrived |
+| Activate after a bank transfer | Admin → Organisations → Activate (paid outside Dodo) — only after the money has arrived |
+| Payment did not activate an organisation | Admin → Security events, type `billing.unmatched`; find the payment in the Dodo dashboard, then Activate by hand |
 | Waive the setup fee | Admin → Organisations → Waive setup fee |
 | Lost / stolen laptop | Admin → Organisations → Remove all devices (or the customer's admin: Team → Devices) |
 | Non-payment / abuse | Admin → Organisations → Suspend (reason required) |
-| Forgotten **account** password | **Not built yet** (SECURITY.md gap 4). Until it is, the person must be invited again under a new email by their organisation's admin. Their local records stay readable with their workspace password. |
+| Forgotten **account** password | Their owner/admin: Team → Reset link. An owner: you, in Admin → Organisations → “Account password reset link”. Confirm who is asking (reply from their known email or a call) before you send it. |
 | Forgotten **workspace** password | Cannot be reset. Restore from their encrypted backup |
 
 Price rule: US$120/month + US$6 setup. No discounts.

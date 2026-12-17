@@ -26,6 +26,7 @@ async function boot() {
     busy("Starting…");
     await loadConfig();
     const hash = location.hash;
+    if (hash.startsWith("#/reset/")) return resetScreen(hash.slice(8));
     if (hash.startsWith("#/join/")) {
       const st = await loadMe();
       if (st !== "signed_in") return joinScreen(hash.slice(7));
@@ -57,7 +58,8 @@ function signInScreen(note = "", tab = "in") {
         <label class="f"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
         <div class="err" data-err></div>
         <button class="btn pri">Sign in</button>
-      </form>` : html`
+      </form>
+      <p class="small"><a href="#/overview" data-forgot>Forgot your account password?</a></p>` : html`
       <p class="muted">${p.pilotDays}-day pilot with your own data. After the pilot: US$${p.monthlyUSD} per month plus a one-time US$${p.setupUSD} setup fee. No card needed to start.</p>
       <form data-f="up">
         <label class="f"><span>Company name</span><input type="text" name="orgName" required maxlength="120" autocomplete="organization"></label>
@@ -69,6 +71,8 @@ function signInScreen(note = "", tab = "in") {
       </form>`}
     <p class="muted small">Hugo Trade Shield is a screening aid. It does not give legal advice and does not replace your own compliance procedures.</p>`);
   $$("[data-tab]", gate).forEach((b) => (b.onclick = () => signInScreen("", b.dataset.tab)));
+  const fg = gate.querySelector("[data-forgot]");
+  if (fg) fg.onclick = (e) => { e.preventDefault(); forgotScreen(); };
   const f = gate.querySelector("form");
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -77,6 +81,45 @@ function signInScreen(note = "", tab = "in") {
     try {
       await API.post(f.dataset.f === "in" ? "/api/auth/login" : "/api/auth/signup", d);
       ctx.me = null; boot();
+    } catch (err) { f.querySelector("[data-err]").textContent = err.message; btn.disabled = false; }
+  };
+}
+
+// ------------------------------------------------------------------ account password reset
+function forgotScreen() {
+  const byEmail = !!ctx.config?.resetByEmail;
+  showGate(html`<h2>Reset your account password</h2>
+    <p class="muted">This resets the password you sign in with. Your <b>workspace password</b>, which encrypts your records on this device, cannot be reset by anyone.</p>
+    ${byEmail ? html`<form><label class="f"><span>Work email</span><input type="email" name="email" required autocomplete="username"></label>
+      <div class="err" data-err></div><button class="btn pri">Email me a reset link</button></form>`
+      : html`<div class="bar info">Ask your organisation's owner or admin for a reset link (Team page, “Reset link”). If you are the owner, contact OPIIUS.</div>`}
+    <p class="small"><a href="#/overview" data-back>Back to sign in</a></p>`);
+  gate.querySelector("[data-back]").onclick = (e) => { e.preventDefault(); signInScreen(); };
+  const f = gate.querySelector("form");
+  if (f) f.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = f.querySelector("button"); btn.disabled = true;
+    try { const r = await API.post("/api/auth/reset/request", Object.fromEntries(new FormData(f))); signInScreen(r.message); }
+    catch (err) { f.querySelector("[data-err]").textContent = err.message; btn.disabled = false; }
+  };
+}
+
+function resetScreen(token) {
+  showGate(html`<h2>Choose a new account password</h2>
+    <p class="muted">At least 12 characters. Every device signed in to this account will be signed out.</p>
+    <form><label class="f"><span>New account password</span><input type="password" name="password" required autocomplete="new-password"></label>
+    <label class="f"><span>Repeat it</span><input type="password" name="password2" required autocomplete="new-password"></label>
+    <div class="err" data-err></div><button class="btn pri">Save new password</button></form>`);
+  const f = gate.querySelector("form");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    if (d.password !== d.password2) { f.querySelector("[data-err]").textContent = "The two passwords are not the same."; return; }
+    const btn = f.querySelector("button"); btn.disabled = true;
+    try {
+      await API.post("/api/auth/reset/complete", { token, password: d.password });
+      history.replaceState(null, "", "#/overview"); ctx.me = null;
+      signInScreen("Your account password was changed. Sign in with the new password.");
     } catch (err) { f.querySelector("[data-err]").textContent = err.message; btn.disabled = false; }
   };
 }
@@ -263,7 +306,7 @@ function parseRoute() {
 export async function go() {
   if (!ctx.state) return;
   route = parseRoute();
-  if (route.name === "join") { location.hash = "#/overview"; return; }
+  if (route.name === "join" || route.name === "reset") { location.hash = "#/overview"; return; }
   const view = VIEWS[route.name] || VIEWS.overview;
   const navName = { party: "directory", case: "review", shipment: "shipments" }[route.name] || route.name;
   $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === navName));

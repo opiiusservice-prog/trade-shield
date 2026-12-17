@@ -125,7 +125,7 @@ export async function teamView(el) {
       <div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th></th></tr></thead><tbody>
       ${t.members.map((u) => html`<tr><td>${u.name}${u.id === ctx.me?.user?.id ? html` <span class="muted">(you)</span>` : ""}</td><td>${u.email}</td>
         <td>${manage && u.id !== ctx.me?.user?.id ? html`<select data-role="${u.id}">${ROLE_ORDER.filter((r) => canAssignRole(role, u.role, r) || r === u.role).map((r) => html`<option value="${r}" ${r === u.role ? raw("selected") : ""}>${ROLES[r]}</option>`)}</select>` : ROLES[u.role]}</td>
-        <td>${u.last_login_at ? utc(u.last_login_at) : "—"}</td><td>${manage && u.id !== ctx.me?.user?.id && canAssignRole(role, u.role, "viewer") ? html`<button class="btn sm red" data-remove="${u.id}" data-name="${u.name}">Remove</button>` : ""}</td></tr>`)}
+        <td>${u.last_login_at ? utc(u.last_login_at) : "—"}</td><td>${manage && u.id !== ctx.me?.user?.id && canAssignRole(role, u.role, "viewer") ? html`<button class="btn sm" data-reset="${u.id}" data-name="${u.name}">Reset link</button> <button class="btn sm red" data-remove="${u.id}" data-name="${u.name}">Remove</button>` : ""}</td></tr>`)}
       </tbody></table></div>
       ${t.invites.length ? html`<h3>Pending invitations</h3><div class="tw"><table><tbody>${t.invites.map((i) => html`<tr><td>${i.email}</td><td>${ROLES[i.role]}</td><td>expires ${utc(i.expires_at)}</td><td>${manage ? html`<button class="btn sm" data-revoke-inv="${i.id}">Cancel</button>` : ""}</td></tr>`)}</tbody></table></div>` : ""}
     </div>
@@ -151,6 +151,13 @@ export async function teamView(el) {
     try {
       if (b.matches("[data-invite]")) return inviteModal(el, role);
       if (b.dataset.remove && await confirmBox(`Remove ${b.dataset.name}?`, "They lose access, their devices are removed and their account is disabled. Records already on their device stay there; their permission to edit expires within 72 hours.", { ok: "Remove", danger: true })) { await API.del("/api/team/members/" + b.dataset.remove); toast("Member removed."); }
+      if (b.dataset.reset && await confirmBox(`Make a password reset link for ${b.dataset.name}?`, "Use this when they forgot their account password. Send the link to them yourself; it works once, for 48 hours, and signs them out everywhere. It cannot recover their workspace password.", { ok: "Make link" })) {
+        const r = await API.post(`/api/team/members/${b.dataset.reset}/reset-link`);
+        const m = modal(html`<h2>Reset link for ${b.dataset.name}</h2><p>Send this link to them (for example by email or chat). It works once, for ${r.hours} hours.</p>
+          <input type="text" readonly value="${r.link}" data-link><div class="acts"><button class="btn" data-copy>Copy</button><button class="btn pri" data-close>Done</button></div>`);
+        m.el.querySelector("[data-copy]").onclick = async () => { try { await navigator.clipboard.writeText(r.link); toast("Link copied."); } catch { m.el.querySelector("[data-link]").select(); } };
+        return;
+      }
       if (b.dataset.revokeInv) { await API.del("/api/team/invites/" + b.dataset.revokeInv); toast("Invitation cancelled."); }
       if (b.dataset.revokeDev && await confirmBox("Remove this device?", "It will not receive new permissions.", { ok: "Remove", danger: true })) { await API.post(`/api/devices/${b.dataset.revokeDev}/revoke`); toast("Device removed."); }
       teamView(el);
@@ -190,7 +197,11 @@ export async function settingsView(el, route) {
           <dt>${ent.plan === "pilot" ? "Pilot ends" : "Paid until"}</dt><dd>${ent.planUntil ? utc(ent.planUntil) : "—"}</dd><dt>This device's permission</dt><dd>valid until ${utc(new Date(ent.exp * 1000).toISOString())}</dd></dl>`
         : html`<p>${ctx.entProblem?.message || "No valid permission on this device."}</p>`}
         <p>Price: US$${ctx.config.pricing.monthlyUSD} per month, plus a one-time US$${ctx.config.pricing.setupUSD} setup fee.</p>
-        ${can(role, "billing.manage") ? (ctx.config.billingEnabled ? html`<button class="btn pri" data-checkout>Subscribe with card</button>` : html`<p class="muted">Online card payment is not switched on yet. To subscribe, contact OPIIUS and your account will be activated by invoice.</p>`) : html`<p class="muted">Only the organisation owner can manage billing.</p>`}
+        ${!can(role, "billing.manage") ? html`<p class="muted">Only the organisation owner can manage billing.</p>`
+          : !ctx.config.billingEnabled ? html`<p class="muted">Online payment is not switched on yet. To subscribe, contact OPIIUS and your account will be activated by invoice.</p>`
+          : html`<div class="row">${ctx.me?.org?.hasBillingAccount ? html`<button class="btn" data-portal>Manage billing (card, invoices, cancel)</button>` : ""}
+              ${ent?.plan === "active" && ctx.me?.org?.hasBillingAccount ? "" : html`<button class="btn pri" data-checkout>Subscribe</button>`}</div>
+            <p class="muted small">Payments are handled by ${ctx.config.billingProvider || "our payment provider"}, the seller of record, which also handles sales tax and receipts. Your plan changes once the payment is confirmed.</p>`}
       </div>
       <div class="card"><h2>Matching</h2><form data-f="thresholds">
         <label class="f"><span>Review threshold (${Math.round(th.review * 100)}%)</span><input type="number" name="review" min="80" max="97" step="1" value="${Math.round(th.review * 100)}" ${dis(ro() || !allowed("settings.manage"))}><small>Names at least this similar open a review case. Lower finds more spelling variants and creates more false alarms. Default ${Math.round(DEFAULT_THRESHOLDS.review * 100)}%.</small></label>
@@ -251,7 +262,8 @@ export async function settingsView(el, route) {
   el.onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     try {
-      if (b.matches("[data-checkout]")) { const r = await API.post("/api/billing/checkout"); location.href = r.url; }
+      if (b.matches("[data-checkout]")) { b.disabled = true; const r = await API.post("/api/billing/checkout"); location.href = r.url; }
+      if (b.matches("[data-portal]")) { b.disabled = true; const r = await API.post("/api/billing/portal"); location.href = r.url; }
       if (b.matches("[data-backup]")) {
         const pw = await askPassword("Backup password", `Choose a password for this backup file (at least ${MIN_PASSWORD} characters). It can be different from your workspace password. Without it the backup cannot be opened, by you or anyone else.`, { confirm: true, okLabel: "Download backup" });
         if (!pw) return;

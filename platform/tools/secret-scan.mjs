@@ -9,10 +9,12 @@ const RULES = [
   ["private EC JWK", /"kty"\s*:\s*"EC"[^}]*"d"\s*:\s*"[A-Za-z0-9_-]{20,}"|"d"\s*:\s*"[A-Za-z0-9_-]{40,}"[^}]*"kty"\s*:\s*"EC"/s],
   ["PEM private key", /-----BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----/],
   ["Stripe secret key", /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/],
-  ["Stripe webhook secret", /\bwhsec_[A-Za-z0-9]{16,}/],
+  ["Webhook signing secret (Dodo / Standard Webhooks)", /\bwhsec_[A-Za-z0-9+/=]{16,}/],
+  ["Dodo Payments API key", /\bdodo_(?:live|test)_[A-Za-z0-9_-]{12,}/],
+  ["Resend API key", /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}/],
   ["Cloudflare API token", /\bCLOUDFLARE_API_TOKEN\s*[=:]\s*["']?[A-Za-z0-9_-]{30,}/],
   ["GitHub token", /\bgh[pousr]_[A-Za-z0-9]{30,}/],
-  ["secret assignment", /\b(?:PIPELINE_TOKEN|IP_HASH_SALT|STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET)\s*[=:]\s*["'][A-Za-z0-9_+/=-]{16,}["']/],
+  ["secret assignment", /\b(?:PIPELINE_TOKEN|IP_HASH_SALT|STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET|DODO_PAYMENTS_API_KEY|DODO_PAYMENTS_WEBHOOK_KEY|RESEND_API_KEY)\s*[=:]\s*["'][A-Za-z0-9_+/=-]{16,}["']/],
 ];
 const FORBIDDEN_PATHS = [/(^|\/)\.dev\//, /(^|\/)\.dev\.vars$/, /(^|\/)\.env(\.|$)/, /private\.jwk$/, /licences\.csv$/, /secrets?[-_.].*\.json$/i, /\.pem$/];
 const ALLOW = [/^platform\/tools\/secret-scan\.mjs$/, /^platform\/tests\//];

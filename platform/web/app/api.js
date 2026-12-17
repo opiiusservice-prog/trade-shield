@@ -37,5 +37,5 @@ let reported = 0;
 export function reportError(message, location) {
   if (reported++ > 5) return;
   fetch("/api/errors", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message: String(message).slice(0, 480), location: String(location || "").slice(0, 280), appVersion: "2.1.0" }) }).catch(() => {});
+    body: JSON.stringify({ message: String(message).slice(0, 480), location: String(location || "").slice(0, 280), appVersion: "2.2.0" }) }).catch(() => {});
 }

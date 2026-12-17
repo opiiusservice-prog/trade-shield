@@ -42,6 +42,15 @@ A false positive is not raised again while neither your party's details nor the 
 Open a party or a shipment → **Report (print / PDF)** or **Report (CSV)**. Use your browser's print dialog and choose “Save as PDF”.
 A screening activity report records the screening work done. It is not a government certificate, a compliance certificate or a legal clearance.
 
+## Forgot a password?
+
+- **Account password** (the one you sign in with): ask your organisation's owner or admin for a reset link (Team page). Owners ask OPIIUS.
+- **Workspace password** (encrypts your records): nobody can reset it. Restore your encrypted backup.
+
+## Paying
+
+Settings → Subscribe opens a secure payment page from Dodo Payments, our payment provider and the seller of record (it handles sales tax and receipts). Settings → Manage billing lets you change card, download invoices or cancel.
+
 ## Good to know
 
 - Each person's records are on their own computer. To share, send an encrypted backup file and its password separately.

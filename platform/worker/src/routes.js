@@ -4,12 +4,13 @@ import { HttpError, json, readJson, validate, EMAIL_RE, now, newId, rateLimit, s
 import { hashPassword, verifyPassword, burnTime, passwordPolicy, createSession, clearCookie, endSession, endAllSessions, requireUser, requireOrg } from "./auth.js";
 import { issueEntitlement, requireEntitled, orgState, PILOT_DAYS } from "./entitlements.js";
 import { signingKey, publicKeys } from "./keys.js";
-import { billingConfigured, createCheckout, verifyStripeSignature, handleStripeEvent } from "./stripe.js";
+import { billingConfigured, createCheckout, portalLink, verifyWebhook, handleWebhook } from "./dodo.js";
+import { mailConfigured, sendMail } from "./mail.js";
 import { can, canAssignRole, ROLES } from "../../web/shared/permissions.js";
 import { signObject, sha256Hex, randomId, b64url, randomBytes, safeEqual, canonical } from "../../web/shared/cryptoutil.js";
 import { MANIFEST_SCHEMA } from "../../web/shared/manifest.js";
 
-export const APP_VERSION = "2.1.0";
+export const APP_VERSION = "2.2.0";
 const need = (sess, perm) => { if (!can(sess.role, perm)) throw new HttpError(403, "Your role does not allow this.", "forbidden"); };
 const HEX64 = /^[0-9a-f]{64}$/;
 const DEVICE_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -17,7 +18,7 @@ const DEVICE_RE = /^[A-Za-z0-9_-]{16,64}$/;
 // ------------------------------------------------------------------ public
 async function config(req, env) {
   return json({ appVersion: APP_VERSION, keys: await publicKeys(env), pricing: { pilotDays: PILOT_DAYS, setupUSD: 6, monthlyUSD: 120, currency: "USD" },
-    billingEnabled: billingConfigured(env) });
+    billingEnabled: billingConfigured(env), billingProvider: "Dodo Payments", resetByEmail: mailConfigured(env) });
 }
 
 async function signup(req, env) {
@@ -81,16 +82,60 @@ async function acceptInvite(req, env) {
   return json({ ok: true }, 201, { "Set-Cookie": s.cookie });
 }
 
-async function stripeWebhook(req, env) {
+async function billingWebhook(req, env) {
   if (!billingConfigured(env)) throw new HttpError(404, "Not found.", "not_found");
-  const raw = await req.text();
+  const raw = await req.text();                      // verify the exact raw bytes, never re-serialised JSON
   if (raw.length > 512 * 1024) throw new HttpError(413, "Too large.", "too_large");
-  if (!(await verifyStripeSignature(raw, req.headers.get("Stripe-Signature"), env.STRIPE_WEBHOOK_SECRET))) {
+  if (!(await verifyWebhook(raw, req.headers, env.DODO_PAYMENTS_WEBHOOK_KEY))) {
     await securityEvent(env, { type: "billing.bad_signature", req });
-    throw new HttpError(400, "Bad signature.", "bad_signature");
+    throw new HttpError(401, "Invalid signature.", "bad_signature");
   }
-  const r = await handleStripeEvent(env, JSON.parse(raw));
+  let event;
+  try { event = JSON.parse(raw); } catch { throw new HttpError(400, "Bad body.", "invalid"); }
+  // a non-2xx answer (thrown error) makes Dodo retry; 2xx only after the change is committed
+  const r = await handleWebhook(env, String(req.headers.get("webhook-id")).slice(0, 100), event, req);
   return json({ received: true, ...r });
+}
+
+// ------------------------------------------------------------------ password reset
+const RESET_EMAIL_MINUTES = 60, RESET_LINK_HOURS = 48;
+async function makeResetLink(env, userId, createdBy, ms) {
+  const token = b64url(randomBytes(32)), t = now();
+  await env.DB.prepare("INSERT INTO password_resets(token_hash, user_id, created_at, expires_at, created_by) VALUES(?,?,?,?,?)")
+    .bind(await sha256Hex(token), userId, t, new Date(Date.now() + ms).toISOString(), createdBy).run();
+  return `${String(env.APP_ORIGIN).split(",")[0].trim()}/#/reset/${token}`;
+}
+async function resetRequest(req, env) {
+  const b = validate(await readJson(req), { email: { type: "string", max: 200, label: "Email" } });
+  const email = b.email.toLowerCase();
+  await rateLimit(env, "reset-ip:" + (await ipHash(req, env)), 10, 3600);
+  await rateLimit(env, "reset-email:" + email, 3, 3600);
+  const sent = "If an account exists for this email, a reset link has been sent. It works once, for 60 minutes.";
+  if (!mailConfigured(env)) return json({ ok: true, emailed: false, message: "Email reset is not switched on. Ask your organisation owner for a reset link (Team page), or contact OPIIUS." });
+  const u = await env.DB.prepare("SELECT id, name, disabled FROM users WHERE email = ?").bind(email).first();
+  if (u && !u.disabled) {
+    const link = await makeResetLink(env, u.id, "self", RESET_EMAIL_MINUTES * 60e3);
+    await sendMail(env, { to: email, subject: "Reset your Hugo Trade Shield password",
+      text: `Hello ${u.name},\n\nSomeone asked to reset the password of your Hugo Trade Shield account. If it was you, open this link within 60 minutes:\n\n${link}\n\nIf it was not you, ignore this email: your password stays the same.\n\nThis resets your account password only. Your workspace password (which encrypts your records) cannot be reset.\n\nOPIIUS` });
+    await securityEvent(env, { type: "auth.reset_requested", userId: u.id, req });
+  } else await burnTime("x".repeat(12));                  // same timing whether or not the account exists
+  return json({ ok: true, emailed: true, message: sent });
+}
+async function resetComplete(req, env) {
+  await rateLimit(env, "reset-done:" + (await ipHash(req, env)), 20, 3600);
+  const b = validate(await readJson(req), { token: { type: "string", min: 20, max: 100 }, password: { type: "string", max: 200, label: "Password" } });
+  const r = await env.DB.prepare("SELECT p.*, u.email, u.disabled FROM password_resets p JOIN users u ON u.id = p.user_id WHERE p.token_hash = ?").bind(await sha256Hex(b.token)).first();
+  if (!r || r.used_at || r.disabled || Date.parse(r.expires_at) < Date.now()) throw new HttpError(400, "This reset link is not valid or has expired. Ask for a new one.", "bad_reset");
+  const pol = passwordPolicy(b.password, r.email);
+  if (pol) throw new HttpError(400, pol, "weak_password");
+  const t = now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET pw_hash = ? WHERE id = ?").bind(await hashPassword(b.password), r.user_id),
+    env.DB.prepare("UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL").bind(t, r.user_id),   // every open link for this user dies
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(r.user_id),
+  ]);
+  await securityEvent(env, { type: "auth.password_reset", userId: r.user_id, detail: r.created_by === "self" ? "by email link" : "by link from " + r.created_by, req });
+  return json({ ok: true });
 }
 
 async function errorReport(req, env, sess) {
@@ -108,8 +153,9 @@ async function me(req, env, sess) {
   requireUser(sess);
   let org = null, state = null;
   if (sess.orgId) {
-    org = await env.DB.prepare("SELECT id, name, status, pilot_expires, subscription_status, current_period_end, setup_fee_status, device_limit FROM orgs WHERE id = ?").bind(sess.orgId).first();
+    org = await env.DB.prepare("SELECT id, name, status, pilot_expires, subscription_status, current_period_end, setup_fee_status, device_limit, dodo_customer_id FROM orgs WHERE id = ?").bind(sess.orgId).first();
     state = orgState(org);
+    org.hasBillingAccount = !!org.dodo_customer_id; delete org.dodo_customer_id;
   }
   return json({ user: sess.user, role: sess.role, roleLabel: ROLES[sess.role] || "", org, entitlement: state });
 }
@@ -181,6 +227,16 @@ async function teamSetRole(req, env, sess, p) {
   await endAllSessions(env, p.userId);            // new role takes effect at next sign-in
   await securityEvent(env, { type: "team.role_changed", orgId: sess.orgId, userId: sess.user.id, detail: `${p.userId}: ${m.role} -> ${b.role}`, req });
   return json({ ok: true });
+}
+async function teamResetLink(req, env, sess, p) {
+  requireOrg(sess); need(sess, "team.manage");
+  const m = await memberOf(env, sess.orgId, p.userId);
+  if (p.userId === sess.user.id) throw new HttpError(400, "Use “Change account password” in Settings for your own account.", "invalid");
+  if (!canAssignRole(sess.role, m.role, m.role)) throw new HttpError(403, "Your role cannot reset this member's password.", "forbidden");
+  await rateLimit(env, "reset-link:" + sess.user.id, 20, 3600);
+  const link = await makeResetLink(env, p.userId, sess.user.id, RESET_LINK_HOURS * 3600e3);
+  await securityEvent(env, { type: "team.reset_link", orgId: sess.orgId, userId: sess.user.id, detail: p.userId, req });
+  return json({ link, hours: RESET_LINK_HOURS });
 }
 async function teamRemove(req, env, sess, p) {
   requireOrg(sess); need(sess, "team.manage");
@@ -311,7 +367,12 @@ async function publishRelease(req, env) {
 async function checkout(req, env, sess) {
   requireOrg(sess); need(sess, "billing.manage");
   const org = await env.DB.prepare("SELECT * FROM orgs WHERE id = ?").bind(sess.orgId).first();
-  return json(await createCheckout(env, org, sess.user.email));
+  return json(await createCheckout(env, org, sess.user));
+}
+async function billingPortal(req, env, sess) {
+  requireOrg(sess); need(sess, "billing.manage");
+  const org = await env.DB.prepare("SELECT * FROM orgs WHERE id = ?").bind(sess.orgId).first();
+  return json(await portalLink(env, org));
 }
 
 // ------------------------------------------------------------------ platform administration (OPIIUS staff only)
@@ -327,7 +388,7 @@ async function adminOrgs(req, env, sess) {
       (SELECT MAX(seq) FROM audit_anchors a WHERE a.org_id = o.id) AS max_events,
       (SELECT COUNT(*) FROM entitlements e WHERE e.org_id = o.id AND e.issued_at > ?) AS entitlements_30d
       FROM orgs o ORDER BY o.created_at DESC LIMIT 500`).bind(new Date(Date.now() - 30 * 864e5).toISOString(), new Date(Date.now() - 30 * 864e5).toISOString()).all();
-  return json({ orgs: rows.results.map((o) => ({ ...o, stripe_customer_id: o.stripe_customer_id ? "set" : null, state: orgState(o) })) });
+  return json({ orgs: rows.results.map((o) => ({ ...o, stripe_customer_id: undefined, stripe_subscription_id: undefined, dodo_customer_id: o.dodo_customer_id ? "set" : null, state: orgState(o) })) });
 }
 async function adminOrgAction(req, env, sess, p) {
   requireAdmin(sess);
@@ -340,7 +401,7 @@ async function adminOrgAction(req, env, sess, p) {
     const base = Math.max(Date.now(), Date.parse(org.pilot_expires || t));
     await env.DB.prepare("UPDATE orgs SET status = 'pilot', pilot_expires = ? WHERE id = ?").bind(new Date(base + (b.days || 14) * 864e5).toISOString(), p.id).run();
   } else if (b.action === "activate_manual") {
-    // for a payment received outside Stripe (e.g. bank transfer): active until the given number of days from now
+    // for a payment received outside Dodo (e.g. bank transfer): active until the given number of days from now
     await env.DB.prepare("UPDATE orgs SET status = 'active', subscription_status = 'manual', current_period_end = ? WHERE id = ?").bind(new Date(Date.now() + (b.days || 31) * 864e5).toISOString(), p.id).run();
   } else if (b.action === "suspend") {
     if (!b.reason || b.reason.length < 5) throw new HttpError(400, "Give a reason.", "invalid");
@@ -366,6 +427,16 @@ async function adminUser(req, env, sess, p) {
   if (b.disabled) await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(p.id).run();
   await securityEvent(env, { type: b.disabled ? "admin.user_disabled" : "admin.user_enabled", userId: sess.user.id, detail: p.id, req });
   return json({ ok: true });
+}
+async function adminResetLink(req, env, sess) {
+  requireAdmin(sess);
+  const b = validate(await readJson(req), { email: { type: "string", max: 200, label: "Email" } });
+  const u = await env.DB.prepare("SELECT id, disabled FROM users WHERE email = ?").bind(b.email.toLowerCase()).first();
+  if (!u) throw new HttpError(404, "No account with this email.", "not_found");
+  if (u.disabled) throw new HttpError(400, "This account is disabled. Enable it first.", "invalid");
+  const link = await makeResetLink(env, u.id, sess.user.id, RESET_LINK_HOURS * 3600e3);
+  await securityEvent(env, { type: "admin.reset_link", userId: sess.user.id, detail: u.id, req });
+  return json({ link, hours: RESET_LINK_HOURS });
 }
 async function adminReleases(req, env, sess) {
   requireAdmin(sess);
@@ -414,6 +485,8 @@ export const ROUTES = [
   ["POST", "/api/auth/signup", signup, { auth: "none" }],
   ["POST", "/api/auth/login", login, { auth: "none" }],
   ["POST", "/api/auth/accept-invite", acceptInvite, { auth: "none" }],
+  ["POST", "/api/auth/reset/request", resetRequest, { auth: "none" }],
+  ["POST", "/api/auth/reset/complete", resetComplete, { auth: "none" }],
   ["POST", "/api/auth/logout", logout],
   ["POST", "/api/auth/change-password", changePassword],
   ["GET", "/api/me", me],
@@ -423,6 +496,7 @@ export const ROUTES = [
   ["DELETE", "/api/team/invites/:id", teamRevokeInvite],
   ["PATCH", "/api/team/members/:userId", teamSetRole],
   ["DELETE", "/api/team/members/:userId", teamRemove],
+  ["POST", "/api/team/members/:userId/reset-link", teamResetLink],
   ["POST", "/api/devices/:id/revoke", deviceRevoke],
   ["POST", "/api/audit/anchor", anchor],
   ["GET", "/api/audit/anchors", anchors],
@@ -431,11 +505,13 @@ export const ROUTES = [
   ["PUT", "/api/pipeline/releases/:version/dataset", stageDataset, { auth: "pipeline" }],
   ["POST", "/api/pipeline/releases", publishRelease, { auth: "pipeline" }],
   ["POST", "/api/billing/checkout", checkout],
-  ["POST", "/api/billing/webhook", stripeWebhook, { auth: "none", csrf: false }],
+  ["POST", "/api/billing/portal", billingPortal],
+  ["POST", "/api/billing/webhook", billingWebhook, { auth: "none", csrf: false }],
   ["POST", "/api/errors", errorReport, { auth: "optional" }],
   ["GET", "/api/admin/orgs", adminOrgs],
   ["POST", "/api/admin/orgs/:id/action", adminOrgAction],
   ["PATCH", "/api/admin/users/:id", adminUser],
+  ["POST", "/api/admin/reset-link", adminResetLink],
   ["GET", "/api/admin/releases", adminReleases],
   ["POST", "/api/admin/releases/:version/rollback", adminRollback],
   ["GET", "/api/admin/sources", adminSources],
